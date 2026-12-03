@@ -9,8 +9,8 @@ detector** that tells the agent where the client is installed, which edition it
 is, and whether it is on `PATH`.
 
 - Works on **Windows, macOS and Linux**.
-- Detects both editions: `lceda-pro` (mainland China) and `easyeda-pro`
-  (international).
+- Detects both editions: `easyeda-pro` (international) and `lceda-pro`
+  (mainland China).
 - Read-only detection: it never installs, launches or closes the editor.
 - No Node.js or Python required — only Bash or Windows PowerShell.
 
@@ -27,22 +27,27 @@ Once installed, the skill teaches the agent to:
    `scripts/detect-easyeda-cli.sh` / `.ps1`).
 2. **Discover commands at runtime** — always from the installed version's
    `--help`, never from memory.
-3. **Drive the editor safely** — open/modify `.eprj3` projects, draw schematics
-   and PCBs, export netlist/BOM/Gerber/STEP/screenshots, query the editor API
-   and the design-file format through the `doc` command family, and close
-   sessions it created.
+3. **Drive the editor safely** — open/modify `.eprj3` projects, read and write
+   schematic data through the fast asynchronous Source APIs (awaiting the
+   correct wait barrier), draw on the canvas when needed, export
+   netlist/BOM/Gerber/STEP/screenshots, query the editor API and the design-file
+   format through the `doc` command family, and close sessions it created.
 
 ### Requirements
 
 | Item | Requirement |
 | --- | --- |
-| EasyEDA Pro desktop client | v4.1.70 or newer (the CLI is built into the client) |
+| EasyEDA Pro desktop client | v4.1.70+ for the CLI; v4.1.118+ recommended (Source APIs from v4.1.83, persistence wait from v4.1.106, canvas-consistency wait from v4.1.118) |
 | Agent | Claude Code or any agent that loads `SKILL.md` skills |
 | Script runtime | Bash (macOS/Linux, or Git Bash/WSL on Windows) **or** Windows PowerShell |
 
-Download the client from [lceda.cn](https://lceda.cn/page/download) (mainland
-edition) or [easyeda.com](https://easyeda.com/page/download) (international
-edition). The browser edition does not support the CLI.
+Download the client from [easyeda.com](https://easyeda.com/page/download)
+(international edition) or [lceda.cn](https://lceda.cn/page/download) (mainland
+edition). The browser edition does not support the CLI; the desktop client
+supports it in online, half-offline and offline modes.
+
+Examples in `SKILL.md` use the international executable `easyeda-pro`; on the
+mainland edition, substitute `lceda-pro`.
 
 ### Install from the GitHub ZIP (no Git needed)
 
@@ -129,7 +134,7 @@ current CLI commands from `--help` before acting.
 已经在 `PATH` 中。
 
 - 支持 **Windows、macOS、Linux** 三大系统。
-- 自动区分国内版 `lceda-pro` 与国际版 `easyeda-pro`。
+- 自动区分国际版 `easyeda-pro` 与国内版 `lceda-pro`。
 - 检测过程只读：不会安装、启动或关闭编辑器。
 - 不依赖 Node.js / Python，只需要 Bash 或 Windows PowerShell。
 
@@ -140,7 +145,8 @@ current CLI commands from `--help` before acting.
 1. **检测客户端**：安装目录、可执行文件、发行版、版本、构建号、是否在 `PATH`
    （对应 `scripts/detect-easyeda-cli.sh` / `.ps1`）。
 2. **运行时发现命令**：一律以本机版本的 `--help` 为准，不靠记忆。
-3. **安全驱动编辑器**：打开/修改 `.eprj3` 工程、绘制原理图与 PCB、导出
+3. **安全驱动编辑器**：打开/修改 `.eprj3` 工程、通过快速的异步 Source API
+   读写原理图数据（并等待正确的落盘/画布屏障）、按需绘制画布、导出
    netlist/BOM/Gerber/STEP/截图、通过 `doc` 命令族查询扩展 API 与设计文件格式，
    并在用完时关闭自己创建的会话。
 
@@ -148,12 +154,16 @@ current CLI commands from `--help` before acting.
 
 | 项目 | 要求 |
 | --- | --- |
-| 嘉立创EDA专业版桌面客户端 | v4.1.70 及以上（CLI 内置于客户端） |
+| 嘉立创EDA专业版桌面客户端 | CLI 需 v4.1.70+；推荐 v4.1.118+（Source API 需 v4.1.83+，落盘等待需 v4.1.106+，画布一致性等待需 v4.1.118+） |
 | AI Agent | Claude Code，或其他会加载 `SKILL.md` 的 Agent |
 | 脚本运行环境 | Bash（macOS/Linux，或 Windows 的 Git Bash/WSL）**或** Windows PowerShell |
 
-客户端下载：[国内版 lceda.cn](https://lceda.cn/page/download)，
-[国际版 easyeda.com](https://easyeda.com/page/download)。浏览器/在线版不支持 CLI。
+客户端下载：[国际版 easyeda.com](https://easyeda.com/page/download)，
+[国内版 lceda.cn](https://lceda.cn/page/download)。浏览器版不支持 CLI；桌面客户端的
+在线 / 半离线 / 离线模式均支持 CLI。
+
+`SKILL.md` 中的示例使用国际版可执行文件 `easyeda-pro`；国内版请替换为
+`lceda-pro`。
 
 ### 方法一：从 GitHub 下载 ZIP 安装（普通用户推荐，不需要 Git）
 
