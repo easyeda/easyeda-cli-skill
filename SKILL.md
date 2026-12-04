@@ -2,17 +2,18 @@
 name: easyeda-cli
 description: >-
   Drive EasyEDA Pro (overseas edition; mainland: JLCEDA Pro / 嘉立创EDA专业版)
-  through its built-in CLI. Use when asked to operate the editor from a
-  terminal or script: detect the installed client (Windows, macOS or Linux),
+  through its built-in CLI: detect the client (Windows/macOS/Linux),
   read/write schematic data through the fast, async Source APIs (PCB source is
-  alpha) and await completion before reading derived results, create or modify
-  .eprj3 projects, export netlist/BOM/Gerber/STEP/screenshot, or query the
-  editor API and design-file format via the `doc` command family.
+  alpha), awaiting the right barrier before reading derived results, create or
+  modify .eprj3 projects, export netlist/BOM/Gerber/STEP/screenshot, or query
+  the editor API and design-file format via the `doc` command family.
   Trigger on: "easyeda-pro", "lceda-pro", "EasyEDA CLI", "EDA CLI",
   "命令行操作嘉立创EDA", "命令行驱动EDA", "CLI", "Source API".
-  This skill may lag behind API changes; always confirm current usage via the
-  installed client's `--help` and `doc` output.
-  Scope: THIS skill = driving the editor via the CLI executable.
+  Query docs progressively (`--search` → `--class-name` → `--method-name`);
+  never dump a full `doc` namespace into context.
+  This skill may lag; confirm usage with the installed client's `--help` and
+  `doc` output.
+  Scope: driving the editor via the CLI executable.
   In-editor JS / extension development / WebSocket bridge → easyeda-api skill;
   offline .eprj3 construction without the client → easyeda-eprj3 skill;
   generating EasyEDA format data → easyeda-format skill.
@@ -40,6 +41,12 @@ detector found.
 > - `easyeda-pro --help` and `easyeda-pro <command> --help`
 > - `easyeda-pro doc api ...` and `easyeda-pro doc format ...`
 > - `easyeda-pro doctor` and `easyeda-pro mode query`
+>
+> **Query `doc` progressively.** `--search <keyword>` → `--class-name <Class>`
+> → `--class-name <Class> --method-name <method>`. A bare `doc api` or
+> `doc format` dumps the whole namespace (hundreds of entries, tens of
+> thousands of tokens) and can exhaust the context window — never paste that
+> output into the conversation. See “Query progressively” below.
 >
 > If this document conflicts with the installed version's help or `doc` output,
 > **the installed output wins**. Treat every example here as an illustration,
@@ -523,17 +530,16 @@ ask the user instead of inventing one.
 ## Discover the editor API and file format: the `doc` command family
 
 The CLI serves the editor's reference documentation, so no memorized API
-knowledge is needed. It uses progressive disclosure:
+knowledge is needed. It uses progressive disclosure — always start narrow:
 
 ```bash
-easyeda-pro doc api                                   # list classes and types
-easyeda-pro doc api --search createBoard              # find classes/methods by keyword
-easyeda-pro doc api --class-name DMT_Project          # methods + callPath
-easyeda-pro doc api --class-name DMT_Project --method-name createProject
+easyeda-pro doc api --search createBoard              # 1. find by keyword (cheap)
+easyeda-pro doc api --class-name DMT_Board            # 2. one class: methods + callPath
+easyeda-pro doc api --class-name DMT_Board --method-name createBoard   # 3. one method in full
 easyeda-pro doc api --class-name EPCB_LayerId         # enum values
-easyeda-pro doc format                                # list format types
 easyeda-pro doc format --search stroke                # find format types by keyword
-easyeda-pro doc format --class-name TMSchComponent    # design-file field definitions
+easyeda-pro doc format --class-name TMSchComponent    # one type: field definitions
+# Avoid: `easyeda-pro doc api` / `doc format` with no flags — full namespace dump
 ```
 
 - `callPath` maps a class to the runtime object: class `DMT_Project` is called
@@ -551,16 +557,49 @@ easyeda-pro doc format --class-name TMSchComponent    # design-file field defini
   (`SCH_Source*`).
 - `doc external` queries extension-injected APIs under the `external` global;
   it requires a session. `doc external` is the right place to discover APIs
-  registered by third-party extensions.
+  registered by third-party extensions. It has the same shape: bare call lists
+  groups, `--class-name <group>` lists interfaces, `--method-name` shows one.
 - `doc api --search <keyword>` and `doc format --search <keyword>` find classes,
   methods and types by name or doc text. Results include `name`, `comment`,
-  `visibility` and `matchedMethods`; open the exact entry with `--class-name` /
-  `--method-name`. Search is mutually exclusive with the narrowing flags.
+  `visibility` and `matchedMethods` (only when a method name matched); open the
+  exact entry with `--class-name` / `--method-name`.
 - `doc external --session <id>` explores extension-injected API and requires a
   live session.
 - Start with `easyeda-pro doc --help`, then follow the subcommand help level by
   level. **Read the relevant signature or format type before writing code that
   uses it**; re-check after the client is upgraded.
+
+### Query progressively — never dump a namespace
+
+`doc` output goes straight into the conversation, so its size is your context
+budget. Measured on a v4.1.124 client:
+
+| Command | Result |
+| --- | --- |
+| `doc api` (no flags) | Every class/interface/enum/type — 714 entries, ~62 000 characters on one line. **Do not run it into the conversation** |
+| `doc format` (no flags) | Every format type — 199 entries, ~67 000 characters. **Do not run it into the conversation** |
+| `doc api --search <keyword>` | At most 50 matches (`total` reports the real count; if `total` > 50, narrow the keyword). Usually a few KB |
+| `doc api --class-name <Class>` | One class's method list only (`name`, `comment`, `visibility`, `hasRemarks`) — ~1–2 KB |
+| `doc api --class-name <Class> --method-name <method>` | One method in full (`title`, `remarks`, `params`, `returns`, `example`, `isAsync`) — ~2–3 KB |
+| `doc format --class-name <type>` | One type in full (`comment` + `fields`, or `values` for enums) |
+
+Rules:
+
+1. **Search first, then narrow.** `--search` → `--class-name` →
+   `--method-name`. Open only the entries the current step actually needs.
+2. **Never run a bare `doc api` / `doc format` (or `doc external`) and let it
+   reach the conversation.** If a full listing is genuinely unavoidable
+   (for example, to discover an unknown class name), redirect it to a file
+   under the project's `tmp/` and read back only the lines you need.
+3. **One class, then one method.** `--class-name` alone returns just the method
+   list; add `--method-name` only for the methods you are about to call.
+4. **Don't re-query what you already have.** Keep the narrowed results for the
+   current step instead of repeating broader queries; re-query only after a
+   client upgrade or when a signature conflicts.
+5. **Search is mutually exclusive with the narrowing flags** — do not combine
+   `--search` with `--class-name` / `--method-name`.
+6. `doc --help`, `doc api --help`, `doc format --help` and
+   `doc external --help` are small; read them freely.
 
 ### Design-file format is version-bound
 
@@ -569,10 +608,11 @@ than the installed client. Always query the installed client before reading or
 writing project files:
 
 ```bash
-easyeda-pro doc format                          # list available format types
+easyeda-pro doc format --search wire            # find the type name (cheap)
 easyeda-pro doc format --class-name TMSchComponent
 easyeda-pro doc format --class-name TSchAttr
 easyeda-pro doc format --class-name TWire
+# Avoid the bare `easyeda-pro doc format`: it lists all ~199 types at once
 ```
 
 - The installed version's `doc format` output is the authority; ignore field
@@ -688,10 +728,15 @@ Confirm the current syntax with `easyeda-pro --mcp --help`.
     reading or writing `.esch2` / `.epcb2` / `.epan2`, query
     `easyeda-pro doc format --class-name <type>` on the installed client; online
     documentation may not be updated in time.
-13. **Use the detected executable and edition.** Examples here use
+13. **Query `doc` progressively and keep the context small.** Use
+    `--search` → `--class-name` → `--method-name`; never let a bare
+    `doc api` / `doc format` / `doc external` listing into the conversation. If a
+    full listing is unavoidable, write it to a file under `tmp/` and read back
+    only the needed lines.
+14. **Use the detected executable and edition.** Examples here use
     `easyeda-pro`; for a `lceda-pro` installation, substitute that name verbatim.
     Never assume one edition exists, and never mix the two.
-14. **PCB source is alpha.** Do not rely on `PCB_SourcePrimitiveComponent`
+15. **PCB source is alpha.** Do not rely on `PCB_SourcePrimitiveComponent`
     without probing it at runtime; keep the canvas `PCB_Primitive*` path as the
     fallback.
 
@@ -719,6 +764,8 @@ Confirm the current syntax with `easyeda-pro --mcp --help`.
 | WSL detects only the Windows client | Prefer running the CLI on the Windows side or in Git Bash so it can reliably reach the desktop editor window |
 | `mode switch` refuses a target | ONLINE mode is fixed: it can be neither a target nor switched away from. Only `offline` and `half_offline` are switchable |
 | Help output differs from this document | Trust the local `--help`; this skill targets v4.1.70+ and Source APIs from v4.1.83+ |
+| Context is filling up after a `doc` query | A bare `doc api` / `doc format` dumped the whole namespace. Query again with `--search` → `--class-name` → `--method-name`; if a full listing is required, redirect it to a file under `tmp/` and read only the needed lines |
+| `--search` returns fewer entries than `total` | Results are capped at 50 matches; `total` is the real count. Narrow the keyword (or use a class prefix such as `SCH_` / `PCB_` / `DMT_`) and search again |
 
 ## Report when done
 
