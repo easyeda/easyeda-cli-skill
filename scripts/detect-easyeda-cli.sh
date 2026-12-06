@@ -293,11 +293,6 @@ if [ "$OS" = macos ]; then
     [ -d "$base" ] || continue
     for app in "$base"/*.app; do
       [ -d "$app" ] || continue
-      al=$(lower "$(base_name "$app")")
-      case "$al" in
-        *lceda*pro*|*easyeda*pro*|*jlc*pro*) ;;
-        *) continue ;;
-      esac
 
       exe_name=""
       plist="$app/Contents/Info.plist"
@@ -307,6 +302,18 @@ if [ "$OS" = macos ]; then
       if [ -z "$exe_name" ] && command -v defaults >/dev/null 2>&1 && [ -f "$plist" ]; then
         exe_name=$(defaults read "$app/Contents/Info" CFBundleExecutable 2>/dev/null || true)
       fi
+
+      # Match on the bundle executable as well as the bundle name: the mainland
+      # macOS bundle has a localized name ("嘉立创EDA(专业版).app") while its
+      # executable is still LCEDA-Pro.
+      al=$(lower "$(base_name "$app")")
+      case "$al" in
+        *lceda*pro*|*easyeda*pro*|*jlc*pro*) ;;
+        *)
+          [ -n "$(classify_exe "$exe_name")" ] || continue
+          ;;
+      esac
+
       if [ -n "$exe_name" ]; then
         add_candidate "app-bundle" "$app/Contents/MacOS/$exe_name"
       fi
