@@ -95,6 +95,15 @@ if [ "$OS" = linux ] && [ -r /proc/version ] && grep -qi microsoft /proc/version
   WSL=1
 fi
 
+# macOS and Windows filesystems are case-insensitive by default: paths that
+# differ only in case resolve to the same file, so dedupe candidates by their
+# lowercased path there. Linux filesystems are case-sensitive; there the
+# paths are genuinely different files and must be compared exactly.
+CASE_INSENSITIVE_PATHS=0
+case "$OS" in
+  macos|windows) CASE_INSENSITIVE_PATHS=1 ;;
+esac
+
 ARCH=$(uname -m 2>/dev/null || echo unknown)
 case "$ARCH" in
   x86_64|amd64|AMD64) ARCH=x64 ;;
@@ -232,7 +241,11 @@ add_candidate() { # source, path, [distribution]
   fi
   [ -n "$dist" ] || return 0
   p=$(canon "$p") || p="$p"
-  if awk -F'\t' -v p="$p" '$2 == p { found = 1 } END { exit !found }' "$RECORDS" 2>/dev/null; then
+  if awk -F'\t' -v p="$p" -v ci="$CASE_INSENSITIVE_PATHS" '
+      BEGIN { if (ci == "1") p = tolower(p) }
+      { q = (ci == "1") ? tolower($2) : $2; if (q == p) { found = 1; exit } }
+      END { exit !found }
+    ' "$RECORDS" 2>/dev/null; then
     return 0
   fi
   printf '%s\t%s\t%s\n' "$src" "$p" "$dist" >> "$RECORDS"
