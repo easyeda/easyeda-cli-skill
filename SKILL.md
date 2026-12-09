@@ -79,6 +79,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\scripts\detect-
 location is `~/.claude/skills/easyeda-cli` (Windows:
 `C:\Users\<user>\.claude\skills\easyeda-cli`).
 
+> **Windows: a quick probe by name usually works.** The Windows installer
+> registers an uninstall entry with `InstallLocation` and puts the install
+> directory on the machine `PATH`, so in a terminal opened **after**
+> installation `lceda-pro --help` / `easyeda-pro --help` normally runs by name.
+> Use that as a fast check, but still run the detector: it reports which
+> editions are installed, gives the absolute `executable` (a terminal opened
+> before the install keeps the old `PATH`, and `PATH` can carry a stale,
+> broken or duplicate entry), and applies the version gate.
+>
+> **macOS: there is no registry.** The bundled `setup-cli.sh` only writes a
+> shell alias into `~/.zshrc` / `~/.bashrc`, which non-interactive shells do
+> not read or expand. There the detector's `.app` scan is the only reliable
+> way to locate the executable; run it by absolute path.
+
 The detector is read-only: it does not install, launch, or close the editor; it
 only inspects files and runs `--help`. It prints JSON by default; add `--text`
 for a human-readable summary. Options:
