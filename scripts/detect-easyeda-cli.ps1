@@ -383,7 +383,16 @@ if ($results.Count -eq 0) {
 if ($results.Count -gt 0 -and $pathCandidates.Count -eq 0) {
     $warnings.Add('The client is installed but not on PATH. Use the absolute executable path, or add the install directory to PATH.')
 }
-if ($pathCandidates.Count -gt 1) {
+
+# True when a broken PATH entry was skipped in favour of a working install
+# that is not on PATH.
+$pathFallback = ($null -ne $selected -and -not $selected.OnPath -and $pathCandidates.Count -gt 0)
+if ($pathFallback) {
+    $broken = @($pathCandidates | Where-Object { $_.CliCapable -eq $false })
+    $brokenList = ($broken | ForEach-Object { $_.Executable }) -join ', '
+    $warnings.Add("The PATH entry failed its --help probe ($brokenList); selected a working installation that is not on PATH: '$($selected.Distribution)' ($($selected.Executable)). Use the absolute executable path, or fix or remove the broken PATH entry.")
+}
+if ($pathCandidates.Count -gt 1 -and -not $pathFallback) {
     $warnings.Add("Multiple client installations are on PATH; selected '$($selected.Distribution)' ($($selected.Executable)).")
 }
 if ($ambiguous) {

@@ -563,6 +563,8 @@ while IFS=$'\t' read -r src exe dist; do
       header="$PROBE_HEADER"
       [ -n "$version" ] && version_source="help"
     else
+      # Probed and failed: distinct from "unknown" (not probed).
+      cli_ok=false
       err="$PROBE_ERR"
     fi
   elif [ "$PROBE" -eq 1 ]; then
@@ -635,7 +637,18 @@ done < "$UNIQUE"
 
 SELECTED_LINE=""
 SELECTED_REASON=""
-if [ -n "$BEST_PATH_LINE" ]; then
+BEST_PATH_CLI=""
+BEST_ANY_CLI=""
+[ -n "$BEST_PATH_LINE" ] && BEST_PATH_CLI=$(printf '%s' "$BEST_PATH_LINE" | awk -F'\t' '{ print $5 }')
+[ -n "$BEST_ANY_LINE" ] && BEST_ANY_CLI=$(printf '%s' "$BEST_ANY_LINE" | awk -F'\t' '{ print $5 }')
+
+# A broken PATH entry must not shadow a working install found elsewhere.
+PATH_FALLBACK=0
+if [ -n "$BEST_PATH_LINE" ] && [ "$BEST_PATH_CLI" = false ] && [ "$BEST_ANY_CLI" = true ]; then
+  PATH_FALLBACK=1
+fi
+
+if [ -n "$BEST_PATH_LINE" ] && [ "$PATH_FALLBACK" -eq 0 ]; then
   SELECTED_LINE="$BEST_PATH_LINE"
   SELECTED_REASON="on PATH"
 elif [ -n "$BEST_ANY_LINE" ]; then
@@ -658,6 +671,13 @@ if [ "$OK" = false ]; then
 fi
 if [ "$ANY_NOT_ON_PATH" -eq 1 ] && [ -z "$BEST_PATH_LINE" ]; then
   warn "The client is installed but not on PATH. Use the absolute executable path, or add the install directory to PATH."
+fi
+if [ "$PATH_FALLBACK" -eq 1 ]; then
+  broken_exe=$(printf '%s' "$BEST_PATH_LINE" | awk -F'\t' '{ print $2 }')
+  broken_err=$(printf '%s' "$BEST_PATH_LINE" | awk -F'\t' '{ print $10 }')
+  sel_dist=$(printf '%s' "$SELECTED_LINE" | awk -F'\t' '{ print $3 }')
+  sel_exe=$(printf '%s' "$SELECTED_LINE" | awk -F'\t' '{ print $2 }')
+  warn "The PATH entry '$broken_exe' failed its --help probe${broken_err:+ ($broken_err)}; selected a working installation that is not on PATH: '$sel_dist' ($sel_exe). Use the absolute executable path, or fix or remove the broken PATH entry."
 fi
 if [ "$AMBIGUOUS" = true ]; then
   warn "Both lceda-pro (mainland) and easyeda-pro (international) are available. Ask the user which edition to drive; do not mix sessions from different editions."
