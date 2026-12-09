@@ -51,7 +51,7 @@ if (-not $script:IsWindowsHost) {
     exit 2
 }
 
-$script:Candidates = New-Object System.Collections.Generic.List[object]
+$script:Candidates = [System.Collections.Generic.List[object]]::new()
 
 function Get-LowerLeaf([string]$Path) {
     return [System.IO.Path]::GetFileNameWithoutExtension($Path).ToLowerInvariant()
@@ -271,8 +271,8 @@ foreach ($registryRoot in $uninstallRoots) {
 
 # ----------------------------------------------------------------- probing --
 
-$results = New-Object System.Collections.Generic.List[object]
-$warnings = New-Object System.Collections.Generic.List[string]
+$results = [System.Collections.Generic.List[object]]::new()
+$warnings = [System.Collections.Generic.List[string]]::new()
 $probedCount = 0
 $maxProbe = 8
 
