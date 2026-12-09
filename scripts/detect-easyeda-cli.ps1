@@ -51,7 +51,7 @@ if (-not $script:IsWindowsHost) {
     exit 2
 }
 
-$script:Candidates = New-Object System.Collections.Generic.List[object]
+$script:Candidates = [System.Collections.Generic.List[object]]::new()
 
 function Get-LowerLeaf([string]$Path) {
     return [System.IO.Path]::GetFileNameWithoutExtension($Path).ToLowerInvariant()
@@ -271,8 +271,8 @@ foreach ($registryRoot in $uninstallRoots) {
 
 # ----------------------------------------------------------------- probing --
 
-$results = New-Object System.Collections.Generic.List[object]
-$warnings = New-Object System.Collections.Generic.List[string]
+$results = [System.Collections.Generic.List[object]]::new()
+$warnings = [System.Collections.Generic.List[string]]::new()
 $probedCount = 0
 $maxProbe = 8
 
@@ -362,15 +362,15 @@ $selected = $null
 $selectedReason = ''
 
 $pathBest = Select-BestInstallation -Items $pathCandidates
-if ($null -ne $pathBest) {
+$anyBest = Select-BestInstallation -Items @($results)
+
+# A broken PATH entry must not shadow a working install elsewhere.
+if ($null -ne $pathBest -and -not ($pathBest.CliCapable -eq $false -and $anyBest.CliCapable -eq $true)) {
     $selected = $pathBest
     $selectedReason = 'on PATH'
-} else {
-    $anyBest = Select-BestInstallation -Items @($results)
-    if ($null -ne $anyBest) {
-        $selected = $anyBest
-        $selectedReason = 'highest version (not on PATH)'
-    }
+} elseif ($null -ne $anyBest) {
+    $selected = $anyBest
+    $selectedReason = 'highest version (not on PATH)'
 }
 
 $cliDistributions = @($results | Where-Object { $_.CliCapable -eq $true } |
