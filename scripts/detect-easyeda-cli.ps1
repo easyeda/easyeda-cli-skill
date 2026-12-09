@@ -362,15 +362,15 @@ $selected = $null
 $selectedReason = ''
 
 $pathBest = Select-BestInstallation -Items $pathCandidates
-if ($null -ne $pathBest) {
+$anyBest = Select-BestInstallation -Items @($results)
+
+# A broken PATH entry must not shadow a working install elsewhere.
+if ($null -ne $pathBest -and -not ($pathBest.CliCapable -eq $false -and $anyBest.CliCapable -eq $true)) {
     $selected = $pathBest
     $selectedReason = 'on PATH'
-} else {
-    $anyBest = Select-BestInstallation -Items @($results)
-    if ($null -ne $anyBest) {
-        $selected = $anyBest
-        $selectedReason = 'highest version (not on PATH)'
-    }
+} elseif ($null -ne $anyBest) {
+    $selected = $anyBest
+    $selectedReason = 'highest version (not on PATH)'
 }
 
 $cliDistributions = @($results | Where-Object { $_.CliCapable -eq $true } |
