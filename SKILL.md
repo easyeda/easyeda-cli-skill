@@ -107,6 +107,11 @@ returning.
 - Announce long operations and pass enough `--timeout` (ms). `REQUEST_TIMEOUT`
   stops CLI waiting, not the running code; check `error.cause.executionState`
   and verify before retrying a write.
+- Each `invoke` starts a new CLI process and bridge connection. For many small
+  operations, put them in one `invoke` script, or keep one `--mcp stdio` server
+  process alive and call its tools repeatedly; a warm connection avoids paying
+  startup for every call. Do not add automatic retries or replays for writes:
+  inspect the document state after a timeout or disconnect.
 
 ## Schematic data: prefer Source APIs
 
